@@ -54,7 +54,7 @@ jobs:
           path: coverage
 
       - name: "Codecov: upload coverage"
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: ./coverage/coverage-tests.xml
           disable_search: true
