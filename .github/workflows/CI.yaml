@@ -10,94 +10,54 @@ on:
 permissions:
   contents: read
 
-env:
-  PHP_STABLE_VERSION: '8.4'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
+
   cs:
-    name: "Code style"
-    runs-on: ubuntu-latest
-    steps:
-      - name: "Git: checkout"
-        uses: actions/checkout@v7
-
-      - name: "PHP: setup ${{ env.PHP_STABLE_VERSION }}"
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_STABLE_VERSION }}
-          coverage: none
-          tools: php-cs-fixer
-
-      - name: "Composer: validate"
-        run: composer validate --strict
-
-      - name: "Composer: install"
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: "Php-CS-Fixer: version"
-        run: php-cs-fixer -V
-
-      - name: "Php-CS-Fixer: check"
-        run: php-cs-fixer fix --diff --dry-run
+    uses: playwright-php/.github/.github/workflows/CS.yml@main
+    # with:
+      # php-version: '8.4'
+      # composer-validate: true
+      # php-cs-fixer-args: '--diff --dry-run'
 
   sa:
-    name: "Static Analysis"
-    runs-on: ubuntu-latest
-    steps:
-      - name: "Git: checkout"
-        uses: actions/checkout@v7
-
-      - name: "PHP: setup ${{ env.PHP_STABLE_VERSION }}"
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_STABLE_VERSION }}
-          coverage: pcov
-          tools: phpstan
-
-      - name: "Composer: install"
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: "PHPStan: version"
-        run: phpstan --version
-
-      - name: "PHPStan: analyze"
-        run: phpstan analyze --memory-limit=-1
+    uses: playwright-php/.github/.github/workflows/SA.yml@main
+    # with:
+      # php-version: '8.4'
+      # phpstan-args: 'analyse --no-progress --memory-limit=-1'
 
   tests:
-    name: "Unit Tests (PHP ${{ matrix.php-version }})"
+    uses: playwright-php/.github/.github/workflows/Tests.yml@main
+    with:
+      # php-versions: '["8.2", "8.3", "8.4", "8.5", "8.6"]'
+      # php-extensions: ''
+      # dependency-versions: 'highest'
+      # phpunit-args: ''
+      coverage: true
+
+  coverage:
+    name: "Coverage"
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        php-version: ['8.2', '8.3', '8.4', '8.5']
-      fail-fast: false
+    needs: [tests]
     steps:
       - name: "Git: checkout"
         uses: actions/checkout@v7
 
-      - name: "PHP: setup ${{ matrix.php-version }}"
-        uses: shivammathur/setup-php@v2
+      - name: "Coverage: download reports"
+        uses: actions/download-artifact@v8
         with:
-          php-version: ${{ matrix.php-version }}
-          coverage: pcov
-          tools: phpunit
-
-      - name: "Composer: install"
-        run: composer update --no-interaction --prefer-dist
-
-      - name: "PHPUnit: version"
-        run: phpunit --version
-
-      - name: "PHPUnit: tests"
-        if: matrix.php-version != env.PHP_STABLE_VERSION
-        run: phpunit
-
-      - name: "PHPUnit: tests + coverage"
-        if: matrix.php-version == env.PHP_STABLE_VERSION
-        run: phpunit --coverage-clover ./coverage.xml
+          pattern: coverage-*
+          merge-multiple: true
+          path: coverage
 
       - name: "Codecov: upload coverage"
-        if: matrix.php-version == env.PHP_STABLE_VERSION
         uses: codecov/codecov-action@v5
         with:
-          files: ./coverage.xml
+          files: ./coverage/coverage-tests.xml
+          disable_search: true
+          flags: unittests
+          name: codecov-umbrella
           fail_ci_if_error: false
